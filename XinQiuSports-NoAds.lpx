@@ -1,11 +1,15 @@
-#!name=新球体育去广告
-#!desc=新球体育 (QTimesApp 5.9.1) 去广告 v0.1：拦截广告配置与第三方广告 SDK 请求。由 2026-12-22 抓包 533（838 条请求）整理，广告位只有 p_5、p_6、p_25、p_26、p_27、p_28，平台只有 adMob。
-#!author=Bong
-#!icon=https://raw.githubusercontent.com/bongnod/Loon-Plugins/main/icon.png
+#!name = 新球体育去广告
+#!desc = 新球体育 (QTimesApp 5.9.1) 去广告 v0.2：拦截广告配置与第三方广告 SDK 请求。由 2026-12-22 抓包 533（838 条请求）整理，广告位只有 p_5、p_6、p_25、p_26、p_27、p_28，平台只有 adMob。
+#!author = Bong
+#!loon_version = 3.5.1(978)
+#!date = 2026-12-22
+#!type = normal
 
 # 用法：Loon → 插件 → 右上角 + → 输入本文件 raw 链接安装，或本地导入。
+# raw 链接：https://raw.githubusercontent.com/bongnod/Loon-Plugins/main/XinQiuSports-NoAds.lpx
+# 注意：不要用 github.com/.../blob/... 那个网页链接，Loon 识别不了，要用上面这条 raw 链接。
 # 测试方法：装好后重启新球体育，首页、比分页、资讯页不应再出现广告；
-# 若 App 闪退或比分加载异常，先删掉下面 [Rewrite] 那一行，只留 [Rule] 再试。
+# 若 App 闪退或比分加载异常，先在插件里关掉 [Rewrite] 那一行，只留 [Rule] 再试。
 # 注意：gepush（推送）没有拦，比赛进球推送不受影响。
 
 [Rule]
@@ -27,10 +31,10 @@ DOMAIN-SUFFIX,sdk.hzzfcm.com,REJECT
 
 [Rewrite]
 # 广告位配置：api.letarrow.com/pcf/cf/phonead/ios/arrowsport.txt（会 301 到 arrowsport_gw.txt）
-# 返回空 200，App 拿不到广告位定义就不展示广告。MITM 须覆盖 api.letarrow.com。
-^https?:\/\/api\.letarrow\.com\/pcf\/cf\/phonead\/ios\/arrowsport(_gw)?\.txt url reject-200
+# 返回空 200，App 拿不到广告位定义就不展示广告。
+request if ${url} ~= /^https?:\/\/api\.letarrow\.com\/pcf\/cf\/phonead\/ios\/arrowsport(_gw)?\.txt/ then reject(200, "")
 
-[MITM]
+[Mitm]
 hostname = api.letarrow.com
 
 # 待做（VIP）：抓包里 api.letarrow.com/data/member/info.aspx 在抓包期间被叫了 4 次，
