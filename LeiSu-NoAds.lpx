@@ -1,0 +1,32 @@
+#!name = 雷速体育去广告
+#!desc = 雷速体育 (leisu 11.2.6) 去广告 v0.1：拦截广告 SDK 与广告上报请求。由 2026-12-22 抓包 535（362 条请求）整理；主接口 app-gateway.leisuapi.com 回包是加密的，banners 不敢直接拦，插件只做域名级拦截。
+#!author = Bong
+#!loon_version = 3.5.1(978)
+#!date = 2026-12-22
+#!type = normal
+
+# 用法：Loon → 插件 → 右上角 + → 输入本文件 raw 链接安装，或本地导入。
+# raw 链接：https://raw.githubusercontent.com/bongnod/Loon-Plugins/main/LeiSu-NoAds.lpx
+# 注意：不要用 github.com/.../blob/... 那个网页链接，Loon 识别不了，要用上面这条 raw 链接。
+# 测试方法：装好后重启雷速体育，首页、比赛页、资讯页不应再出现广告；
+# 若 App 闪退或比分加载异常，话我知，我再改。
+# 注意：没有拦 cdn.leisu.com（队徽、图片、比分数据都在上面），也没有拦 app-gateway.leisuapi.com（比分、赛程都在上面）。
+
+[Rule]
+# 顺畅之行广告 SDK：init2 / ad2，抓包里被调了 7 次以上
+DOMAIN-SUFFIX,inner.shunchangzhixing.com,REJECT
+# 腾讯广点通广告 SDK
+DOMAIN-SUFFIX,sdk.e.qq.com,REJECT
+DOMAIN-SUFFIX,v.gdt.qq.com,REJECT
+DOMAIN-SUFFIX,win.gdt.qq.com,REJECT
+DOMAIN-SUFFIX,mi.gdt.qq.com,REJECT
+DOMAIN-SUFFIX,tdid.m.qq.com,REJECT
+# 火山引擎广告 SDK
+DOMAIN-SUFFIX,mssdk.volces.com,REJECT
+# 字节跳动广告域名拉取
+DOMAIN-SUFFIX,tnc3-alisc1.zijieapi.com,REJECT
+# 设备 ID 广告归因
+DOMAIN-SUFFIX,iosid.zhangyuyidong.cn,REJECT
+
+[Mitm]
+hostname = app-gateway.leisuapi.com
