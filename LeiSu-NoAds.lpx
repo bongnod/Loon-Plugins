@@ -1,64 +1,83 @@
 #!name = 雷速体育去广告
-#!desc = 雷速体育 (leisu 11.2.6) 去广告 v0.2：拦截开屏广告与第三方广告 SDK。由 2026-12-22 抓包 535（362 条请求）整理，另参考公开插件 aoomee/IU19930516YPF Loon-AdBlock 的 Leisu.lpx 补齐轮换广告商域名。
+#!desc = 雷速体育 (leisu 11.2.6) 去广告 v1.0：按 Hey-sayiwanna 的打法重写。v0.2 只写了域名 REJECT，开屏仍在：抓包 537 复核证实广点通 sdk.e.qq.com 全程走本地 DOMAIN-SUFFIX,qq.com,DIRECT（插件 REJECT 根本轮不到），且广告能走 QUIC 与裸 IP HTTPDNS 绕过。v1.0 全部改 REJECT-NO-DROP，补 QUIC 旁路与裸 IP 封堵；6 条本地广点通 REJECT 已核实在配置最前面（2026-12-27 经 MCP rule_match 复核，微信仍走 DIRECT）。
 #!author = Bong
 #!loon_version = 3.5.1(978)
-#!date = 2026-12-22
+#!date = 2026-12-27
 #!type = normal
 
-# 用法：Loon → 插件 → 右上角 + → 输入本文件 raw 链接安装，或本地导入。
+# 用法：先卸载重装雷速体育（清掉已缓存的开屏素材，否则旧开屏还会显示一次），再装本插件。
+# Loon → 插件 → 右上角 + → 输入本文件 raw 链接安装，或本地导入。
 # raw 链接：https://raw.githubusercontent.com/bongnod/Loon-Plugins/main/LeiSu-NoAds.lpx
 # 注意：不要用 github.com/.../blob/... 那个网页链接，Loon 识别不了，要用上面这条 raw 链接。
-# 测试方法：装好后完全退出雷速体育再重开，开屏不应再出现广告；
-# 若 App 闪退或比分加载异常，话我知，我再改。
-# 注意：没有拦 cdn.leisu.com（队徽、图片、比分数据都在上面），也没有拦 app-gateway.leisuapi.com 的比分接口，只拦了下面的 /mobile/ads 广告接口。
+# 测试方法：装好后完全退出雷速体育再重开，开屏、首页横幅、资讯流不应再出现广告；
+# 若仍有广告，开着抓包把广告出现时的请求发我再迭代（怀疑对象：/v1/app/mobile/banners、/v1/app/mobile/params，回包是加密的，改不了，只能整条断，不断是怕误伤正常内容）。
+# 注意：没有拦 cdn.leisu.com（队徽、图片、比分数据都在上面），没有拦 app-gateway.leisuapi.com 的比分接口与 ws-gateway 的比分推送，只拦下面的 /mobile/ads 广告接口。
 
 [Rule]
-# 顺畅之行广告 SDK：init2 / ad2，抓包 535 里被调了 7 次以上
-DOMAIN-SUFFIX,shunchangzhixing.com,REJECT
-# 腾讯广点通广告 SDK
-DOMAIN-SUFFIX,sdk.e.qq.com,REJECT
-DOMAIN-SUFFIX,v.gdt.qq.com,REJECT
-DOMAIN-SUFFIX,win.gdt.qq.com,REJECT
-DOMAIN-SUFFIX,mi.gdt.qq.com,REJECT
-DOMAIN-SUFFIX,v2mi.gdt.qq.com,REJECT
-DOMAIN-SUFFIX,tdid.m.qq.com,REJECT
-DOMAIN,pgdt.ugdtimg.com,REJECT
-# 火山引擎广告 SDK
-DOMAIN-SUFFIX,mssdk.volces.com,REJECT
-# 字节跳动 / 穿山甲广告 SDK
-DOMAIN-SUFFIX,tnc3-alisc1.zijieapi.com,REJECT
-DOMAIN,api-access.pangolin-sdk-toutiao.com,REJECT
-DOMAIN,api-access.pangolin-sdk-toutiao-b.com,REJECT
-DOMAIN-SUFFIX,pglstatp-toutiao.com,REJECT
-DOMAIN,analytics.oceanengine.com,REJECT
-# 阿里妈妈 / Tanx 广告
-DOMAIN,et.tanx.com,REJECT
-DOMAIN,opehs.tanx.com,REJECT
-DOMAIN,sdk-config.tanx.com,REJECT
-# 其他广告商：创悦、芒果、1rtb、优盟、汇量、AnyThink、adgain、optaim 等
-DOMAIN,api-ad.chuangyuejoy.com,REJECT
-DOMAIN,dsp-tos.mongac.com,REJECT
-DOMAIN-SUFFIX,ubixioe.com,REJECT
-DOMAIN,v.adintl.cn,REJECT
-DOMAIN,ad-api.adn-plus.com.cn,REJECT
-DOMAIN,res1.hubcloud.com.cn,REJECT
-DOMAIN,sdk.1rtb.net,REJECT
-DOMAIN,dsp.1rtb.com,REJECT
-DOMAIN,dsp.ads.umeng.com,REJECT
-DOMAIN,adsmartget.datads.cn,REJECT
-DOMAIN-SUFFIX,anythinktech.com,REJECT
-DOMAIN,xadsmartget.adgain.cn,REJECT
-DOMAIN-SUFFIX,optaim.com,REJECT
-# 设备 ID 广告归因
-DOMAIN-SUFFIX,zhangyuyidong.cn,REJECT
-# 开屏广告图片只拦雷速的：京东弹窗图、美团图、抖音图（摇一摇跳美团那种就是美团的）
+# 1. 封 QUIC 旁路：广告 SDK 与广告接口走 HTTP/3 会绕过 MITM 与 Rewrite，用 REJECT-NO-DROP 逼回 TCP
+AND,((DOMAIN,app-gateway.leisuapi.com),(PROTOCOL,QUIC)),REJECT-NO-DROP
+AND,((DOMAIN,sdk.e.qq.com),(PROTOCOL,QUIC)),REJECT-NO-DROP
+AND,((DOMAIN-SUFFIX,gdt.qq.com),(PROTOCOL,QUIC)),REJECT-NO-DROP
+AND,((DOMAIN,tdid.m.qq.com),(PROTOCOL,QUIC)),REJECT-NO-DROP
+AND,((DOMAIN-SUFFIX,shunchangzhixing.com),(PROTOCOL,QUIC)),REJECT-NO-DROP
+AND,((DOMAIN,mssdk.volces.com),(PROTOCOL,QUIC)),REJECT-NO-DROP
+AND,((DOMAIN-SUFFIX,pangolin-sdk-toutiao.com),(PROTOCOL,QUIC)),REJECT-NO-DROP
+AND,((DOMAIN-SUFFIX,pglstatp-toutiao.com),(PROTOCOL,QUIC)),REJECT-NO-DROP
+AND,((DOMAIN-SUFFIX,tanx.com),(PROTOCOL,QUIC)),REJECT-NO-DROP
+
+# 2. 裸 IP HTTPDNS 旁路：抓包 535/537 里雷速两次调 119.29.29.98/d（腾讯 HTTPDNS），域名规则看不见，按 IP 封
+IP-CIDR,119.29.29.98/32,REJECT-NO-DROP,no-resolve
+
+# 3. 顺畅之行广告 SDK：init2 / ad2，抓包 535 里被调了 7 次以上（明文 HTTP）
+DOMAIN-SUFFIX,shunchangzhixing.com,REJECT-NO-DROP
+# 4. 腾讯广点通广告 SDK（插件里这几条是兜底，真正生效的是配置最前面 6 条本地 REJECT，见上面 desc）
+DOMAIN-SUFFIX,sdk.e.qq.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,v.gdt.qq.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,win.gdt.qq.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,mi.gdt.qq.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,v2mi.gdt.qq.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,tdid.m.qq.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,gdtimg.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,ugdtimg.com,REJECT-NO-DROP
+DOMAIN,wa.gtimg.com,REJECT-NO-DROP
+DOMAIN,ugd.gtimg.com,REJECT-NO-DROP
+# 5. 火山引擎广告 SDK
+DOMAIN-SUFFIX,mssdk.volces.com,REJECT-NO-DROP
+# 6. 字节跳动 / 穿山甲广告 SDK
+DOMAIN-SUFFIX,tnc3-alisc1.zijieapi.com,REJECT-NO-DROP
+DOMAIN,api-access.pangolin-sdk-toutiao.com,REJECT-NO-DROP
+DOMAIN,api-access.pangolin-sdk-toutiao-b.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,pglstatp-toutiao.com,REJECT-NO-DROP
+DOMAIN,analytics.oceanengine.com,REJECT-NO-DROP
+# 7. 阿里妈妈 / Tanx 广告
+DOMAIN,et.tanx.com,REJECT-NO-DROP
+DOMAIN,opehs.tanx.com,REJECT-NO-DROP
+DOMAIN,sdk-config.tanx.com,REJECT-NO-DROP
+# 8. 其他广告商：创悦、芒果、1rtb、优盟、汇量、AnyThink、adgain、optaim 等
+DOMAIN,api-ad.chuangyuejoy.com,REJECT-NO-DROP
+DOMAIN,dsp-tos.mongac.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,ubixioe.com,REJECT-NO-DROP
+DOMAIN,v.adintl.cn,REJECT-NO-DROP
+DOMAIN,ad-api.adn-plus.com.cn,REJECT-NO-DROP
+DOMAIN,res1.hubcloud.com.cn,REJECT-NO-DROP
+DOMAIN,sdk.1rtb.net,REJECT-NO-DROP
+DOMAIN,dsp.1rtb.com,REJECT-NO-DROP
+DOMAIN,dsp.ads.umeng.com,REJECT-NO-DROP
+DOMAIN,adsmartget.datads.cn,REJECT-NO-DROP
+DOMAIN-SUFFIX,anythinktech.com,REJECT-NO-DROP
+DOMAIN,xadsmartget.adgain.cn,REJECT-NO-DROP
+DOMAIN-SUFFIX,optaim.com,REJECT-NO-DROP
+# 9. 设备 ID 广告归因
+DOMAIN-SUFFIX,zhangyuyidong.cn,REJECT-NO-DROP
+# 10. 开屏广告图片只拦雷速的：京东弹窗图、美团图、抖音图（摇一摇跳美团那种就是美团的）
 AND,((USER-AGENT,"leisu*"),(URL-REGEX,"^https:\/\/img1\.360buyimg\.com\/pop\/jfs\/t1")),REJECT-DICT
 AND,((USER-AGENT,"leisu*"),(URL-REGEX,"^https:\/\/s3plus\.meituan\.net\/")),REJECT-DICT
 AND,((USER-AGENT,"leisu*"),(DOMAIN-SUFFIX,douyinpic.com)),REJECT-DICT
 
 [Rewrite]
-# 开屏广告接口：app-gateway.leisuapi.com/v1/app/mobile/ads，返回 {}，App 拿不到开屏广告就不展示
-request if ${url} ~= /^https:\/\/app-gateway\.leisuapi\.com\/v1\/app\/mobile\/ads/ then reject_dict(200)
+# 开屏广告接口：app-gateway.leisuapi.com/v1/app/mobile/ads，返回空 JSON {}，App 拿不到开屏广告就不展示
+# （抓包 535 里没出现这条接口，可能是缓存或轮换所致；接口来自公开插件 aoomee/IU19930516YPF 的 Leisu.lpx）
+^https:\/\/app-gateway\.leisuapi\.com\/v1\/app\/mobile\/ads reject-dict
 
 [Mitm]
 hostname = app-gateway.leisuapi.com, s3plus.meituan.net, img1.360buyimg.com
