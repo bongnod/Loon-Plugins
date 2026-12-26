@@ -1,41 +1,59 @@
 #!name = 新球体育去广告
-#!desc = 新球体育 (QTimesApp 5.9.1) 去广告 v0.2：拦截广告配置与第三方广告 SDK 请求。由 2026-12-22 抓包 533（838 条请求）整理，广告位只有 p_5、p_6、p_25、p_26、p_27、p_28，平台只有 adMob。
+#!desc = 新球体育 (QTimesApp 5.9.1) 去广告 v1.0：按 Hey-sayiwanna 的打法重写。抓包 533 复核发现 v0.2 只拦了 phonead 一条广告配置路径，漏了 phonecf 那条，App 照样拿到 6 个广告位（p_5、p_6、p_25–p_28，平台 adMob）。v1.0 两条路径一起断（空 200 回包 = 空 protobuf = 0 个广告位），补 QUIC 旁路封堵与 AdMob 兜底。
 #!author = Bong
 #!loon_version = 3.5.1(978)
-#!date = 2026-12-22
+#!date = 2026-12-27
 #!type = normal
 
-# 用法：Loon → 插件 → 右上角 + → 输入本文件 raw 链接安装，或本地导入。
+# 用法：先卸载重装新球体育（清掉已缓存的广告配置，否则旧广告位还在），再装本插件。
+# Loon → 插件 → 右上角 + → 输入本文件 raw 链接安装，或本地导入。
 # raw 链接：https://raw.githubusercontent.com/bongnod/Loon-Plugins/main/XinQiuSports-NoAds.lpx
 # 注意：不要用 github.com/.../blob/... 那个网页链接，Loon 识别不了，要用上面这条 raw 链接。
-# 测试方法：装好后重启新球体育，首页、比分页、资讯页不应再出现广告；
-# 若 App 闪退或比分加载异常，先在插件里关掉 [Rewrite] 那一行，只留 [Rule] 再试。
+# 测试：装好后重启新球体育，检查开屏、首页、比分、资讯页不应再出现广告；
+# 若仍有广告，开着抓包把广告出现时的请求发我再迭代（怀疑对象：pcf/cf/phonecf/common/qtcommon.txt、pcf/api/note/config、pcf/api/Cowfl/ArrowYES）。
 # 注意：gepush（推送）没有拦，比赛进球推送不受影响。
 
 [Rule]
-# 第三方广告 / 数据上报 SDK（抓包里出现过的域名）
-DOMAIN-SUFFIX,ssp-api.futongjieti.cn,REJECT
-DOMAIN-SUFFIX,sspapi.qingxuntech.cn,REJECT
-DOMAIN-SUFFIX,adimage.bwton.com,REJECT
-DOMAIN-SUFFIX,adtrack.qianwen.com,REJECT
-DOMAIN-SUFFIX,adx.rxadtech.com,REJECT
-DOMAIN-SUFFIX,e.api.adwanji.com,REJECT
-DOMAIN-SUFFIX,ssp.kaoyagogo.com,REJECT
-DOMAIN-SUFFIX,t.adbiding.cn,REJECT
-DOMAIN-SUFFIX,inner-report.shunchangzhixing.com,REJECT
-DOMAIN-SUFFIX,static.shunchangzhixing.com,REJECT
-DOMAIN-SUFFIX,report.zhidianmijin.top,REJECT
-DOMAIN-SUFFIX,report2.dhsz.cn,REJECT
-DOMAIN-SUFFIX,inner.hzzfcm.com,REJECT
-DOMAIN-SUFFIX,sdk.hzzfcm.com,REJECT
+# 1. 封 QUIC 旁路：广告配置与接口走 HTTP/3 会绕过 Rewrite，用 REJECT-NO-DROP 逼回 TCP
+AND,((DOMAIN,api.letarrow.com),(PROTOCOL,QUIC)),REJECT-NO-DROP
+AND,((DOMAIN,txt.letarrow.com),(PROTOCOL,QUIC)),REJECT-NO-DROP
+AND,((DOMAIN-SUFFIX,googleads.g.doubleclick.net),(PROTOCOL,QUIC)),REJECT-NO-DROP
+AND,((DOMAIN-SUFFIX,googlesyndication.com),(PROTOCOL,QUIC)),REJECT-NO-DROP
+
+# 2. AdMob 兜底：广告位平台只有 adMob，配置断了它不该再初始化；万一 App 用缓存配置，直接断广告请求
+DOMAIN-SUFFIX,googleads.g.doubleclick.net,REJECT-NO-DROP
+DOMAIN-SUFFIX,pagead2.googlesyndication.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,googlesyndication.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,adservice.google.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,googleadservices.com,REJECT-NO-DROP
+DOMAIN,app-measurement.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,admob.com,REJECT-NO-DROP
+
+# 3. 第三方广告 / 数据上报 SDK（抓包里出现过的域名；部分为同期其他 App 流量，留着无害）
+DOMAIN-SUFFIX,ssp-api.futongjieti.cn,REJECT-NO-DROP
+DOMAIN-SUFFIX,sspapi.qingxuntech.cn,REJECT-NO-DROP
+DOMAIN-SUFFIX,adimage.bwton.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,adtrack.qianwen.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,adx.rxadtech.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,e.api.adwanji.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,ssp.kaoyagogo.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,t.adbiding.cn,REJECT-NO-DROP
+DOMAIN-SUFFIX,inner-report.shunchangzhixing.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,static.shunchangzhixing.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,report.zhidianmijin.top,REJECT-NO-DROP
+DOMAIN-SUFFIX,report2.dhsz.cn,REJECT-NO-DROP
+DOMAIN-SUFFIX,inner.hzzfcm.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,sdk.hzzfcm.com,REJECT-NO-DROP
 
 [Rewrite]
-# 广告位配置：api.letarrow.com/pcf/cf/phonead/ios/arrowsport.txt（会 301 到 arrowsport_gw.txt）
-# 返回空 200，App 拿不到广告位定义就不展示广告。
-request if ${url} ~= /^https?:\/\/api\.letarrow\.com\/pcf\/cf\/phonead\/ios\/arrowsport(_gw)?\.txt/ then reject(200, "")
+# 广告位配置（protobuf，6 个广告位 p_5、p_6、p_25–p_28）：
+# 两条路径都返回同一份配置，v0.2 只拦了 phonead，漏了 phonecf，广告位照样下发。
+# reject-200 回空 200：空 body 是合法的空 protobuf，App 解析后得到 0 个广告位。
+# 是明文 HTTP，不用 MITM 也能拦；万一以后改 HTTPS，[Mitm] 里已留了 api.letarrow.com。
+^http:\/\/api\.letarrow\.com\/pcf\/cf\/(?:phonead|phonecf)\/ios\/arrowsport(_gw)?\.txt reject-200
 
 [Mitm]
-hostname = api.letarrow.com
+hostname = api.letarrow.com, txt.letarrow.com
 
 # 待做（VIP）：抓包里 api.letarrow.com/data/member/info.aspx 在抓包期间被叫了 4 次，
 # 说明会员页当时已打开，但回包是 protobuf，导出文件里没有 body，暂时写不出解锁规则。
