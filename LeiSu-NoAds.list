@@ -1,0 +1,58 @@
+# 雷速体育去广告 v1.0（QX 分流，去广告域名）
+# 由 Loon 插件 LeiSu-NoAds.lpx v1.0（2026-12-27，抓包 535/537）转换。
+# QUIC 旁路不用写：他的 QX 配置 [general] 已有 udp_drop_list = 443, STUN, QUIC。
+# 没有拦 cdn.leisu.com（队徽、图片、比分数据都在上面），没有拦 app-gateway
+# 的比分接口与 ws-gateway 的比分推送。
+# raw 链接：
+# https://raw.githubusercontent.com/bongnod/Loon-Plugins/main/LeiSu-NoAds.list
+
+# 裸 IP HTTPDNS 旁路：抓包里雷速两次调 119.29.29.98/d（腾讯 HTTPDNS），域名规则看不见，按 IP 封
+ip-cidr, 119.29.29.98/32, reject, no-resolve
+
+# 顺畅之行广告 SDK：init2 / ad2，抓包里被调了 7 次以上（明文 HTTP）
+host-suffix, shunchangzhixing.com, reject
+
+# 腾讯广点通广告 SDK
+host-suffix, sdk.e.qq.com, reject
+host-suffix, v.gdt.qq.com, reject
+host-suffix, win.gdt.qq.com, reject
+host-suffix, mi.gdt.qq.com, reject
+host-suffix, v2mi.gdt.qq.com, reject
+host-suffix, tdid.m.qq.com, reject
+host-suffix, gdtimg.com, reject
+host-suffix, ugdtimg.com, reject
+host, wa.gtimg.com, reject
+host, ugd.gtimg.com, reject
+
+# 火山引擎广告 SDK
+host-suffix, mssdk.volces.com, reject
+
+# 字节跳动 / 穿山甲广告 SDK
+host-suffix, tnc3-alisc1.zijieapi.com, reject
+host, api-access.pangolin-sdk-toutiao.com, reject
+host, api-access.pangolin-sdk-toutiao-b.com, reject
+host-suffix, pglstatp-toutiao.com, reject
+host, analytics.oceanengine.com, reject
+
+# 阿里妈妈 / Tanx 广告
+host, et.tanx.com, reject
+host, opehs.tanx.com, reject
+host, sdk-config.tanx.com, reject
+
+# 其他广告商：创悦、芒果、1rtb、优盟、汇量、AnyThink、adgain、optaim 等
+host, api-ad.chuangyuejoy.com, reject
+host, dsp-tos.mongac.com, reject
+host-suffix, ubixioe.com, reject
+host, v.adintl.cn, reject
+host, ad-api.adn-plus.com.cn, reject
+host, res1.hubcloud.com.cn, reject
+host, sdk.1rtb.net, reject
+host, dsp.1rtb.com, reject
+host, dsp.ads.umeng.com, reject
+host, adsmartget.datads.cn, reject
+host-suffix, anythinktech.com, reject
+host, xadsmartget.adgain.cn, reject
+host-suffix, optaim.com, reject
+
+# 设备 ID 广告归因
+host-suffix, zhangyuyidong.cn, reject

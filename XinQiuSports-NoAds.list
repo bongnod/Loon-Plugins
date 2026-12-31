@@ -1,0 +1,31 @@
+# 新球体育去广告 v1.0（QX 分流，去广告域名）
+# 由 Loon 插件 XinQiuSports-NoAds.lpx v1.0（2026-12-27，抓包 533）转换。
+# QUIC 旁路不用写：他的 QX 配置 [general] 已有 udp_drop_list = 443, STUN, QUIC。
+# gepush（推送）没拦，比赛进球推送不受影响。
+# raw 链接：
+# https://raw.githubusercontent.com/bongnod/Loon-Plugins/main/XinQiuSports-NoAds.list
+
+# AdMob 兜底：广告位平台只有 adMob，配置断了它不该再初始化；万一 App 用缓存配置，直接断广告请求
+host-suffix, googleads.g.doubleclick.net, reject
+host-suffix, pagead2.googlesyndication.com, reject
+host-suffix, googlesyndication.com, reject
+host-suffix, adservice.google.com, reject
+host-suffix, googleadservices.com, reject
+host, app-measurement.com, reject
+host-suffix, admob.com, reject
+
+# 第三方广告 / 数据上报 SDK（抓包里出现过的域名；部分为同期其他 App 流量，留着无害）
+host-suffix, ssp-api.futongjieti.cn, reject
+host-suffix, sspapi.qingxuntech.cn, reject
+host-suffix, adimage.bwton.com, reject
+host-suffix, adtrack.qianwen.com, reject
+host-suffix, adx.rxadtech.com, reject
+host-suffix, e.api.adwanji.com, reject
+host-suffix, ssp.kaoyagogo.com, reject
+host-suffix, t.adbiding.cn, reject
+host-suffix, inner-report.shunchangzhixing.com, reject
+host-suffix, static.shunchangzhixing.com, reject
+host-suffix, report.zhidianmijin.top, reject
+host-suffix, report2.dhsz.cn, reject
+host-suffix, inner.hzzfcm.com, reject
+host-suffix, sdk.hzzfcm.com, reject

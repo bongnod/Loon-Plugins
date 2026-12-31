@@ -1,0 +1,15 @@
+# 新球体育去广告 v1.0（QX 版）
+# 由 Loon 插件 XinQiuSports-NoAds.lpx v1.0（2026-12-27，抓包 533）转换。
+# Loon 版打法：广告位配置接口断掉（空 200 = 空 protobuf = 0 个广告位）为主，
+# AdMob 与第三方 SDK 域名 REJECT 为辅。QX 这边 QUIC 不用单独写规则——
+# 他的 QX 配置 [general] 已有 udp_drop_list = 443, STUN, QUIC，全局封了 QUIC。
+# 用法：QX 配置 [rewrite_remote] 引用本文件；先卸载重装新球体育清缓存再测
+# 开屏、首页、比分、资讯页。raw 链接：
+# https://raw.githubusercontent.com/bongnod/Loon-Plugins/main/XinQiuSports-NoAds.qxrewrite
+
+hostname = api.letarrow.com, txt.letarrow.com
+
+# 广告位配置（protobuf，6 个广告位 p_5、p_6、p_25–p_28，平台只有 adMob）：
+# phonead 与 phonecf 两条路径都返回同一份配置，两条一起断。
+# 明文 HTTP，不用 MITM 也能拦；hostname 留着以防以后改 HTTPS。
+^http:\/\/api\.letarrow\.com\/pcf\/cf\/(?:phonead|phonecf)\/ios\/arrowsport(_gw)?\.txt url reject-200

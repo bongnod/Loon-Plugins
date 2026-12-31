@@ -1,0 +1,24 @@
+# 雷速体育去广告 v1.0（QX 版）
+# 由 Loon 插件 LeiSu-NoAds.lpx v1.0（2026-12-27，抓包 535/537）转换。
+# Loon 版打法：开屏广告接口 /v1/app/mobile/ads 回空 JSON 为主，广告 SDK 域名
+# REJECT 为辅，封 QUIC 旁路与裸 IP HTTPDNS。QX 这边 QUIC 不用单独写规则——
+# 他的 QX 配置 [general] 已有 udp_drop_list = 443, STUN, QUIC，全局封了 QUIC。
+# QX 与 Loon 不同：QX 默认开「Filter Match Optimization」，越精确的 host 规则
+# 越优先（host > host-suffix 长者胜），所以下面 GDT 的 host-suffix REJECT 不会
+# 被微信直连规则吃掉；何况 QX 的微信直连资源里根本没有 host-suffix, qq.com 这一条。
+# 用法：QX 配置 [rewrite_remote] 引用本文件；先卸载重装雷速体育清缓存再测
+# 开屏、首页横幅、资讯流。raw 链接：
+# https://raw.githubusercontent.com/bongnod/Loon-Plugins/main/LeiSu-NoAds.qxrewrite
+
+hostname = app-gateway.leisuapi.com, img1.360buyimg.com
+
+# 开屏广告接口：回空 JSON {}，App 拿不到开屏广告就不展示
+# （抓包 535 里没出现这条接口，可能是缓存或轮换所致；接口来自公开插件
+# aoomee/IU19930516YPF 的 Leisu.lpx）
+^https:\/\/app-gateway\.leisuapi\.com\/v1\/app\/mobile\/ads url reject-dict
+
+# 开屏广告图片：京东弹窗图路径（/pop/jfs/t1 就是弹窗广告图，只拦这一条窄路径）
+# 注意：Loon 版另有两条按 UA 限定的规则（美团 s3plus.meituan.net 全域、
+# douyinpic.com 全域），QX 重写规则没有 UA 条件，全域拦会误伤美团/抖音
+# 本身的图片，故 QX 版不做，等 /mobile/ads 拦住后开屏图本不该再被请求。
+^https:\/\/img1\.360buyimg\.com\/pop\/jfs\/t1 url reject-dict
