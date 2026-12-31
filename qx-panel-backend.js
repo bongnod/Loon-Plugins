@@ -10,14 +10,21 @@
  * ; Or remote URL with optional Bearer token via URL fragment (#token=...):
  * https://example.com/qx-panel-backend.js#token=change-me, tag=QX Panel Plus, path=^/qx-panel/v1/, enabled=true
  *
+ * IMPORTANT: After adding or modifying [http_backend], restart Quantumult X VPN
+ * (turn VPN off & on, or long-press the windmill icon -> Update -> Restart)
+ * so the local server on port 9999 starts listening.
+ *
  * Default local address: http://127.0.0.1:9999/qx-panel/v1/
- * Runs inside the Quantumult X Network Extension so Home Screen widgets,
- * Lock Screen widgets, and Control Center toggles work whenever VPN is active.
  */
 
 // Optional static token for local-file installations (overridden by #token=... when loaded via URL).
 const DEFAULT_TOKEN = "";
-const API_VERSION = 1;
+const API_VERSION = 2;
+const ACTION_TIMEOUT_MS = 3500;
+const GLOBAL_TIMEOUT_MS = 8500;
+
+let responded = false;
+let globalTimer = null;
 
 function getConfiguredToken() {
   try {
@@ -55,6 +62,13 @@ function extractToken(headers) {
 }
 
 function jsonResponse(statusCode, statusText, payload) {
+  if (responded) return;
+  responded = true;
+  if (globalTimer !== null && typeof clearTimeout === "function") {
+    try {
+      clearTimeout(globalTimer);
+    } catch (_) {}
+  }
   $done({
     status: "HTTP/1.1 " + statusCode + " " + statusText,
     headers: {
@@ -80,32 +94,55 @@ function parseBody() {
 function routePath() {
   const rawPath = (typeof $request !== "undefined" && $request && ($request.path || $request.url)) || "/";
   const cleaned = String(rawPath).replace(/^https?:\/\/[^/]+/i, "").split("?")[0].replace(/\/+$/, "");
-  // Match endpoint regardless of custom path prefix (e.g. /qx-panel/v1/snapshot -> /snapshot)
   const parts = cleaned.split("/").filter(Boolean);
-  if (parts.length >= 2 && parts[parts.length - 2] === "dns" && parts[parts.length - 1] === "clear") {
-    return "/dns/clear";
+  if (!parts.length) return "/ping";
+  const last = parts[parts.length - 1].toLowerCase();
+  const prev = parts.length >= 2 ? parts[parts.length - 2].toLowerCase() : "";
+  if (prev === "dns" && last === "clear") return "/dns/clear";
+  if (last === "ping" || last === "health") return "/ping";
+  if (last === "snapshot" || last === "mode" || last === "policy" || last === "benchmark" || last === "traffic") {
+    return "/" + last;
   }
-  const tail = parts.length ? "/" + parts[parts.length - 1] : "/";
-  return tail;
+  // Bare prefix such as /qx-panel/v1 or /qx-panel/v1/ responds with /ping health check
+  if (/^v\d+$/i.test(last) || last === "qx-panel") return "/ping";
+  return "/" + last;
 }
 
-function sendConfig(action, content) {
+function sendConfig(action, content, timeoutMs) {
   if (typeof $configuration === "undefined" || !$configuration || typeof $configuration.sendMessage !== "function") {
     return Promise.resolve({ error: "$configuration API unavailable" });
   }
   const msg = content === undefined ? { action: action } : { action: action, content: content };
+  const limit = typeof timeoutMs === "number" ? timeoutMs : ACTION_TIMEOUT_MS;
   return new Promise(function (resolve) {
+    let settled = false;
+    let timer = null;
+    const finish = function (val) {
+      if (settled) return;
+      settled = true;
+      if (timer !== null && typeof clearTimeout === "function") {
+        try {
+          clearTimeout(timer);
+        } catch (_) {}
+      }
+      resolve(val);
+    };
+    if (typeof setTimeout === "function" && limit > 0) {
+      timer = setTimeout(function () {
+        finish({ error: "timeout: " + action });
+      }, limit);
+    }
     try {
       $configuration.sendMessage(msg).then(
         function (res) {
-          resolve(res && typeof res === "object" ? res : { error: "Empty response from " + action });
+          finish(res && typeof res === "object" ? res : { error: "Empty response from " + action });
         },
         function (err) {
-          resolve({ error: err && err.error ? String(err.error) : "Rejected: " + action });
+          finish({ error: err && err.error ? String(err.error) : "Rejected: " + action });
         }
       );
     } catch (e) {
-      resolve({ error: e && e.message ? String(e.message) : "Exception in " + action });
+      finish({ error: e && e.message ? String(e.message) : "Exception in " + action });
     }
   });
 }
@@ -117,6 +154,17 @@ function envInfo() {
 }
 
 (async function main() {
+  if (typeof setTimeout === "function") {
+    globalTimer = setTimeout(function () {
+      jsonResponse(504, "Gateway Timeout", {
+        ok: false,
+        backend: "qx-panel-backend",
+        apiVersion: API_VERSION,
+        error: "Backend timed out waiting for Quantumult X tunnel API",
+      });
+    }, GLOBAL_TIMEOUT_MS);
+  }
+
   try {
     const expectedToken = getConfiguredToken();
     if (expectedToken) {
@@ -133,8 +181,8 @@ function envInfo() {
     const body = parseBody();
     const env = envInfo();
 
-    if (endpoint === "/ping" || endpoint === "/health" || endpoint === "/") {
-      const modeRes = await sendConfig("get_running_mode");
+    if (endpoint === "/ping") {
+      const modeRes = await sendConfig("get_running_mode", undefined, 2500);
       return jsonResponse(200, "OK", {
         ok: true,
         backend: "qx-panel-backend",
@@ -143,6 +191,7 @@ function envInfo() {
         version: env.version,
         ssid: env.ssid,
         runningMode: modeRes.ret && modeRes.ret.running_mode ? modeRes.ret.running_mode : "",
+        modeError: modeRes.error ? String(modeRes.error) : "",
         capabilities: {
           mode: !modeRes.error,
           policies: true,
@@ -156,17 +205,11 @@ function envInfo() {
 
     if (endpoint === "/snapshot") {
       const full = body.full !== false;
-      const tasks = [
-        sendConfig("get_running_mode"),
-        sendConfig("get_policy_state"),
-        sendConfig("get_customized_policy"),
-        full ? sendConfig("get_traffic_statistics") : Promise.resolve({ ret: null }),
-      ];
-      const results = await Promise.all(tasks);
-      const modeRes = results[0];
-      const stateRes = results[1];
-      const customRes = results[2];
-      const trafficRes = results[3];
+      // Run sequentially inside QX Network Extension for stability.
+      const modeRes = await sendConfig("get_running_mode", undefined, 2500);
+      const stateRes = await sendConfig("get_policy_state", undefined, 3000);
+      const customRes = await sendConfig("get_customized_policy", undefined, 3000);
+      const trafficRes = full ? await sendConfig("get_traffic_statistics", undefined, 3500) : { ret: null };
 
       const errors = {};
       if (modeRes.error) errors.mode = String(modeRes.error);
@@ -174,11 +217,10 @@ function envInfo() {
       if (customRes.error) errors.customizedPolicy = String(customRes.error);
       if (full && trafficRes.error) errors.traffic = String(trafficRes.error);
 
-      // Built-in "proxy" policy may not appear in get_customized_policy without explicit query.
       let proxyPolicy = null;
       const customMap = customRes.ret && typeof customRes.ret === "object" ? customRes.ret : {};
       if (!customMap.proxy && stateRes.ret && stateRes.ret.proxy) {
-        const proxyRes = await sendConfig("get_customized_policy", "proxy");
+        const proxyRes = await sendConfig("get_customized_policy", "proxy", 2000);
         if (proxyRes.ret && typeof proxyRes.ret === "object") {
           proxyPolicy = proxyRes.ret.proxy || proxyRes.ret;
         }
@@ -208,7 +250,7 @@ function envInfo() {
           error: "mode must be all_direct, filter, or all_proxy",
         });
       }
-      const res = await sendConfig("set_running_mode", { running_mode: target });
+      const res = await sendConfig("set_running_mode", { running_mode: target }, 3000);
       if (res.error) {
         return jsonResponse(500, "Internal Server Error", { ok: false, error: String(res.error) });
       }
@@ -232,7 +274,7 @@ function envInfo() {
           error: "Provide { policy, choice } or { selections: { group: member } }",
         });
       }
-      const res = await sendConfig("set_policy_state", dict);
+      const res = await sendConfig("set_policy_state", dict, 4000);
       if (res.error) {
         return jsonResponse(500, "Internal Server Error", { ok: false, error: String(res.error) });
       }
@@ -256,7 +298,7 @@ function envInfo() {
           error: "Provide { node } or { nodes: [...] }",
         });
       }
-      const res = await sendConfig("url_latency_benchmark", nodes);
+      const res = await sendConfig("url_latency_benchmark", nodes, 7500);
       if (res.error) {
         return jsonResponse(500, "Internal Server Error", { ok: false, error: String(res.error) });
       }
@@ -268,7 +310,7 @@ function envInfo() {
     }
 
     if (endpoint === "/traffic") {
-      const res = await sendConfig("get_traffic_statistics");
+      const res = await sendConfig("get_traffic_statistics", undefined, 4000);
       if (res.error) {
         return jsonResponse(500, "Internal Server Error", { ok: false, error: String(res.error) });
       }
@@ -280,7 +322,7 @@ function envInfo() {
     }
 
     if (endpoint === "/dns/clear") {
-      const res = await sendConfig("dns_clear_cache");
+      const res = await sendConfig("dns_clear_cache", undefined, 3000);
       if (res.error) {
         return jsonResponse(500, "Internal Server Error", { ok: false, error: String(res.error) });
       }
